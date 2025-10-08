@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Print Kiosk - Automated Pay & Print System</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .kiosk-container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 800px;
+            min-height: 600px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            opacity: 0.9;
+        }
+
+        .screen {
+            display: none;
+            padding: 30px;
+            min-height: 500px;
+        }
+
+        .screen.active {
+            display: block;
+            animation: slideIn 0.3s ease-in-out;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .welcome-screen {
+            text-align: center;
+        }
+
+        .welcome-options {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .option-card {
+            background: linear-gradient(135deg, #f8fafc, #e2e8f0);
+            border: 2px solid #e2e8f0;
+            border-radius: 15px;
+            padding: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+        .option-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(79, 70, 229, 0.15);
+            border-color: #4f46e5;
+        }
+
+        .option-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #374151;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 5px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(79, 70, 229, 0.3);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #6b7280, #4b5563);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #10b981, #059669);
+        }
+
+        .print-settings {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .settings-card {
+            background: #f8fafc;
+            border-radius: 10px;
+            padding: 20px;
+            border: 1px solid #e5e7eb;
+        }
+
+        .document-preview {
+            background: #f3f4f6;
+            border: 2px dashed #d1d5db;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 20px;
+            min-height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+
+        .cost-summary {
+            background: linear-gradient(135deg, #fef3c7, #fde68a);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .cost-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .total-cost {
+            font-size: 1.5rem;
+            font-weight: bold;
+            border-top: 2px solid #d97706;
+            padding-top: 10px;
+            margin-top: 10px;
+        }
+
+        .payment-methods {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .payment-method {
+            background: white;
+            border: 2px solid #e5e7eb;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .payment-method:hover, .payment-method.selected {
+            border-color: #4f46e5;
+            background: #f0f4ff;
+        }
+
+        .progress-bar {
+            background: #e5e7eb;
+            border-radius: 10px;
+            height: 20px;
+            margin: 20px 0;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            background: linear-gradient(135deg, #10b981, #059669);
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.3s ease;
+        }
+
+        .status-message {
+            text-align: center;
+            padding: 20px;
+            font-size: 1.2rem;
+            color: #374151;
+        }
+
+        .success-animation {
+            text-align: center;
+            color: #10b981;
+        }
+
+        .checkmark {
+            font-size: 4rem;
+            animation: bounce 0.6s ease-in-out;
+        }
+
+        @keyframes bounce {
+            0%, 20%, 60%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-20px); }
+            80% { transform: translateY(-10px); }
+        }
+
+        .navigation {
+            display: flex;
+            justify-content: space-between;
+            padding: 20px;
+            border-top: 1px solid #e5e7eb;
+            background: #f9fafb;
+        }
+
+        .file-upload-zone {
+            background: #f0f4ff;
+            border: 3px dashed #4f46e5;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .file-upload-zone:hover {
+            background: #e0e7ff;
+        }
+
+        .file-upload-zone.dragover {
+            background: #ddd6fe;
+            border-color: #7c3aed;
+        }
+
+        .uploaded-file {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 10px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+    </style>
+</head>
+<body>
+    <div class="kiosk-container">
+        <div class="header">
+            <h1>🖨️ PrintMate Kiosk</h1>
+            <p>Your Automated Pay & Print Solution</p>
+        </div>
+
+        <!-- Welcome Screen -->
+        <div class="screen welcome-screen active" id="welcome">
+            <h2>Welcome! How would you like to print today?</h2>
+            <div class="welcome-options">
+                <div class="option-card" onclick="navigateToScreen('upload')">
+                    <span class="option-icon">📁</span>
+                    <h3>Upload from Device</h3>
+                    <p>Upload files from USB or device storage</p>
+                </div>
+                <div class="option-card" onclick="navigateToScreen('email')">
+                    <span class="option-icon">📧</span>
+                    <h3>Email to Print</h3>
+                    <p>Send documents via email</p>
+                </div>
+                <div class="option-card" onclick="navigateToScreen('cloud')">
+                    <span class="option-icon">☁️</span>
+                    <h3>Cloud Storage</h3>
+                    <p>Print from Google Drive, Dropbox</p>
+                </div>
+                <div class="option-card" onclick="navigateToScreen('scan')">
+                    <span class="option-icon">📄</span>
+                    <h3>Scan & Print</h3>
+                    <p>Scan physical documents</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- File Upload Screen -->
+        <div class="screen" id="upload">
+            <h2>📁 Upload Your Documents</h2>
+            
+            <div class="file-upload-zone" onclick="document.getElementById('fileInput').click()">
+                <span style="font-size: 3rem;">📤</span>
+                <h3>Click here to select files</h3>
+                <p>Or drag and drop files here</p>
+                <small>Supported: PDF, DOC, DOCX, JPG, PNG, TXT (Max 10MB each)</small>
+            </div>
+            
+            <input type="file" id="fileInput" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.txt" style="display: none;">
+            
+            <div id="uploadedFiles"></div>
+            
+            <div class="navigation">
+                <button class="btn btn-secondary" onclick="navigateToScreen('welcome')">← Back</button>
+                <button class="btn" onclick="navigateToScreen('preview')" id="continueBtn" style="display: none;">Continue →</button>
+            </div>
+        </div>
+
+        <!-- Email Print Screen -->
+        <div class="screen" id="email">
+            <h2>📧 Email to Print</h2>
+            <div class="form-group">
+                <label>Send your documents to:</label>
+                <div style="background: #f3f4f6; padding: 15px; border-radius: 8px; font-size: 1.2rem; text-align: center; font-weight: bold;">
+                    kiosk.id.12345@printmate.com
+                </div>
+                <small style="color: #6b7280; margin-top: 10px; display: block;">
+                    Your print job ID will be generated after sending the email
+                </small>
+            </div>
+            
+            <div class="form-group">
+                <label>Enter Print Job ID (received via email):</label>
+                <input type="text" class="form-control" placeholder="e.g., PM-2024-001234" id="jobId">
+            </div>
+            
+            <div class="navigation">
+                <button class="btn btn-secondary" onclick="navigateToScreen('welcome')">← Back</button>
+                <button class="btn" onclick="validateJobId()">Retrieve Documents →</button>
+            </div>
+        </div>
+
+        <!-- Cloud Storage Screen -->
+        <div class="screen" id="cloud">
+            <h2>☁️ Cloud Storage</h2>
+            <div class="welcome-options">
+                <div class="option-card" onclick="connectCloud('gdrive')">
+                    <span class="option-icon">🔵</span>
+                    <h3>Google Drive</h3>
+                    <p>Access your Google Drive files</p>
+                </div>
+                <div class="option-card" onclick="connectCloud('dropbox')">
+                    <span class="option-icon">📦</span>
+                    <h3>Dropbox</h3>
+                    <p>Connect to your Dropbox account</p>
+                </div>
+                <div class="option-card" onclick="connectCloud('onedrive')">
+                    <span class="option-icon">🔷</span>
+                    <h3>OneDrive</h3>
+                    <p>Access Microsoft OneDrive</p>
+                </div>
+            </div>
+            
+            <div class="navigation">
+                <button class="btn btn-secondary" onclick="navigateToScreen('welcome')">← Back</button>
+            </div>
+        </div>
+
+        <!-- Scan Screen -->
+        <div class="screen" id="scan">
+            <h2>📄 Scan Documents</h2>
+            
+            <div class="document-preview">
+                <span style="font-size: 4rem;">📄</span>
+                <h3>Place document on scanner bed</h3>
+                <p>Position your document face-down on the glass surface</p>
+                <button class="btn" onclick="startScan()">Start Scanning</button>
+            </div>
+            
+            <div class="print-settings">
+                <div class="settings-card">
+                    <h4>Scan Quality</h4>
+                    <select class="form-control">
+                        <option>Draft (150 DPI)</option>
+                        <option selected>Standard (300 DPI)</option>
+                        <option>High Quality (600 DPI)</option>
+                    </select>
+                </div>
+                <div class="settings-card">
+                    <h4>Color Mode</h4>
+                    <select class="form-control">
+                        <option>Black & White</option>
+                        <option>Grayscale</option>
+                        <option selected>Full Color</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="navigation">
+                <button class="btn btn-secondary" onclick="navigateToScreen('welcome')">← Back</button>
+            </div>
+        </div>
+
+        <!-- Preview Screen -->
+        <div class="screen" id="preview">
+            <h2>👁️ Preview & Settings</h2>
+            
+            <div class="document-preview">
+                <span style="font-size: 3rem;">📋</span>
+                <h3 id="previewTitle">Document Preview</h3>
+                <p>Sample_Document.pdf - 5 pages</p>
+                <small>Page 1 of 5 is displayed</small>
+            </div>
+            
+            <div class="print-settings">
+                <div class="settings-card">
+                    <h4>Copies</h4>
+                    <input type="number" class="form-control" value="1" min="1" max="50" id="copies" onchange="updateCost()">
+                </div>
+                
+                <div class="settings-card">
+                    <h4>Color</h4>
+                    <select class="form-control" id="colorMode" onchange="updateCost()">
+                        <option value="bw">Black & White - ₹2/page</option>
+                        <option value="color">Color - ₹10/page</option>
+                    </select>
+                </div>
+                
+                <div class="settings-card">
+                    <h4>Pages</h4>
+                    <select class="form-control" id="pageRange" onchange="updateCost()">
+                        <option value="all">All Pages (1-5)</option>
+                        <option value="current">Current Page Only</option>
+                        <option value="range">Page Range...</option>
+                    </select>
+                </div>
+                
+                <div class="settings-card">
+                    <h4>Sides</h4>
+                    <select class="form-control" id="sides">
+                        <option>Single Sided</option>
+                        <option>Double Sided</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="cost-summary">
+                <h3>💰 Cost Summary</h3>
+                <div class="cost-item">
+                    <span>Pages:</span>
+                    <span id="pageCount">5 pages</span>
+                </div>
+                <div class="cost-item">
+                    <span>Copies:</span>
+                    <span id="copyCount">1 copy</span>
+                </div>
+                <div class="cost-item">
+                    <span>Mode:</span>
+                    <span id="printMode">Black & White</span>
+                </div>
+                <div class="cost-item total-cost">
+                    <span>Total:</span>
+                    <span id="totalCost">₹10</span>
+                </div>
+            </div>
+            
+            <div class="navigation">
+                <button class="btn btn-secondary" onclick="goBack()">← Back</button>
+                <button class="btn" onclick="navigateToScreen('payment')">Proceed to Payment →</button>
+            </div>
+        </div>
+
+        <!-- Payment Screen -->
+        <div class="screen" id="payment">
+            <h2>💳 Payment</h2>
+            
+            <div class="cost-summary">
+                <div class="cost-item total-cost">
+                    <span>Total Amount:</span>
+                    <span id="paymentTotal">₹10</span>
+                </div>
+            </div>
+            
+            <h3>Select Payment Method</h3>
+            <div class="payment-methods">
+                <div class="payment-method" onclick="selectPayment('mobile')">
+                    <span style="font-size: 2rem;">📱</span>
+                    <h4>UPI/Mobile Pay</h4>
+                    <p>PhonePe, GPay, Paytm</p>
+                </div>
+                <div class="payment-method" onclick="selectPayment('campus')">
+                    <span style="font-size: 2rem;">🎓</span>
+                    <h4>Campus Card</h4>
+                    <p>Student/Staff ID Card</p>
+                </div>
+            </div>
+            
+            <div id="paymentDetails" style="display: none;">
+                <div class="form-group">
+                    <label>UPI ID or Mobile Number</label>
+                    <input type="text" class="form-control" placeholder="Enter UPI ID or mobile number" id="upiId">
+                </div>
+            </div>
+            
+            <div class="navigation">
+                <button class="btn btn-secondary" onclick="navigateToScreen('preview')">← Back</button>
+                <button class="btn btn-success" onclick="processPayment()" id="payBtn" style="display: none;">Process Payment</button>
+            </div>
+        </div>
+
+        <!-- Processing Screen -->
+        <div class="screen" id="processing">
+            <h2>⚙️ Processing Your Order</h2>
+            
+            <div class="status-message" id="statusMessage">Processing payment...</div>
+            
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressBar" style="width: 0%"></div>
+            </div>
+            
+            <div id="processingSteps">
+                <p>✅ Payment confirmed</p>
+                <p>⏳ Preparing print job...</p>
+                <p>⏳ Sending to printer...</p>
+                <p>⏳ Printing documents...</p>
+            </div>
+        </div>
+
+        <!-- Success Screen -->
+        <div class="screen" id="success">
+            <div class="success-animation">
+                <div class="checkmark">✅</div>
+                <h2>Print Job Complete!</h2>
+                <p>Your documents have been printed successfully.</p>
+            </div>
+            
+            <div style="background: #f0f9ff; border-radius: 10px; padding: 20px; margin: 30px 0; text-align: center;">
+                <h3>📄 Print Summary</h3>
+                <p><strong>Job ID:</strong> PM-2024-001234</p>
+                <p><strong>Pages Printed:</strong> 5 pages</p>
+                <p><strong>Total Cost:</strong> ₹10</p>
+                <p><strong>Time:</strong> <span id="currentTime"></span></p>
+            </div>
+            
+            <div style="text-align: center;">
+                <p style="font-size: 1.2rem; margin-bottom: 20px;">
+                    Please collect your documents from the output tray
+                </p>
+                <button class="btn" onclick="navigateToScreen('welcome')">Print Another Document</button>
+                <button class="btn btn-secondary" onclick="sendReceipt()">Email Receipt</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentScreen = 'welcome';
+        let uploadedFiles = [];
+        let selectedPaymentMethod = null;
+        let lastScreen = 'welcome';
+        let userType = 'guest';
+        let userData = {};
+
+        function navigateToScreen(screenId) {
+            // Store the previous screen
+            if (currentScreen !== screenId) {
+                lastScreen = currentScreen;
+            }
+            
+            // Hide all screens
+            document.querySelectorAll('.screen').forEach(screen => {
+                screen.classList.remove('active');
+            });
+            
+            // Show target screen
+            document.getElementById(screenId).classList.add('active');
+            currentScreen = screenId;
+        }
+
+        function goBack() {
+            navigateToScreen(lastScreen);
+        }
+
+        // File Upload Functionality
+        document.getElementById('fileInput').addEventListener('change', function(event) {
+            const files = Array.from(event.target.files);
+            uploadedFiles = files;
+            displayUploadedFiles();
+        });
+
+        function displayUploadedFiles() {
+            const container = document.getElementById('uploadedFiles');
+            container.innerHTML = '';
+            
+            uploadedFiles.forEach((file, index) => {
+                const fileDiv = document.createElement('div');
+                fileDiv.className = 'uploaded-file';
+                fileDiv.innerHTML = `
+                    <div>
+                        <strong>${file.name}</strong>
+                        <small style="display: block; color: #6b7280;">
+                            ${(file.size / 1024 / 1024).toFixed(2)} MB - ${file.type || 'Unknown type'}
+                        </small>
+                    </div>
+                    <button onclick="removeFile(${index})" style="background: #ef4444; color: white; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer;">Remove</button>
+                `;
+                container.appendChild(fileDiv);
+            });
+            
+            document.getElementById('continueBtn').style.display = uploadedFiles.length > 0 ? 'block' : 'none';
+        }
+
+        function removeFile(index) {
+            uploadedFiles.splice(index, 1);
+            displayUploadedFiles();
+        }
+
+        // Cost Calculation - Updated for Indian currency and pricing
+        function updateCost() {
+            const copies = parseInt(document.getElementById('copies').value) || 1;
+            const colorMode = document.getElementById('colorMode').value;
+            const pageRange = document.getElementById('pageRange').value;
+            
+            let pages = 5; // Default
+            if (pageRange === 'current') pages = 1;
+            
+            const pricePerPage = colorMode === 'color' ? 10 : 2; // ₹10 for color, ₹2 for B&W
+            const total = pages * copies * pricePerPage;
+            
+            // Update display
+            document.getElementById('pageCount').textContent = `${pages} pages`;
+            document.getElementById('copyCount').textContent = `${copies} copy${copies > 1 ? 'ies' : ''}`;
+            document.getElementById('printMode').textContent = colorMode === 'color' ? 'Color' : 'Black & White';
+            document.getElementById('totalCost').textContent = `₹${total}`;
+            document.getElementById('paymentTotal').textContent = `₹${total}`;
+        }
+
+        // Payment Methods - Updated for Indian payment options
+        function selectPayment(method) {
+            selectedPaymentMethod = method;
+            
+            // Update UI
+            document.querySelectorAll('.payment-method').forEach(pm => pm.classList.remove('selected'));
+            event.currentTarget.classList.add('selected');
+            
+            // Show payment details based on method
+            const detailsDiv = document.getElementById('paymentDetails');
+            const payBtn = document.getElementById('payBtn');
+            
+            if (method === 'mobile') {
+                detailsDiv.style.display = 'block';
+                payBtn.style.display = 'block';
+                payBtn.textContent = 'Pay with UPI';
+            } else if (method === 'campus') {
+                detailsDiv.style.display = 'none';
+                payBtn.style.display = 'block';
+                payBtn.textContent = 'Swipe Campus Card';
+            }
+        }
+
+        // Process Payment
+        function processPayment() {
+            // Validate UPI ID if mobile payment is selected
+            if (selectedPaymentMethod === 'mobile') {
+                const upiId = document.getElementById('upiId').value;
+                if (!upiId.trim()) {
+                    alert('Please enter your UPI ID or mobile number.');
+                    return;
+                }
+            }
+            
+            navigateToScreen('processing');
+            
+            let progress = 0;
+            const progressBar = document.getElementById('progressBar');
+            const statusMessage = document.getElementById('statusMessage');
+            const steps = document.getElementById('processingSteps').children;
+            
+            const interval = setInterval(() => {
+                progress += 20;
+                progressBar.style.width = progress + '%';
+                
+                if (progress === 20) {
+                    statusMessage.textContent = 'Payment confirmed...';
+                    steps[1].innerHTML = '✅ Preparing print job...';
+                } else if (progress === 40) {
+                    statusMessage.textContent = 'Preparing print job...';
+                    steps[2].innerHTML = '✅ Sending to printer...';
+                } else if (progress === 60) {
+                    statusMessage.textContent = 'Sending to printer...';
+                    steps[3].innerHTML = '✅ Printing documents...';
+                } else if (progress === 80) {
+                    statusMessage.textContent = 'Printing documents...';
+                } else if (progress >= 100) {
+                    clearInterval(interval);
+                    setTimeout(() => {
+                        document.getElementById('currentTime').textContent = new Date().toLocaleTimeString();
+                        navigateToScreen('success');
+                    }, 1000);
+                }
+            }, 1500);
+        }
+
+        // Other Functions
+        function validateJobId() {
+            const jobId = document.getElementById('jobId').value;
+            if (jobId.trim()) {
+                alert('Job ID validated! Documents retrieved successfully.');
+                navigateToScreen('preview');
+            } else {
+                alert('Please enter a valid job ID.');
+            }
+        }
+
+        function connectCloud(service) {
+            alert(`Connecting to ${service}... (This would open authentication in real implementation)`);
+            setTimeout(() => {
+                alert('Connected successfully! Select documents to print.');
+                navigateToScreen('preview');
+            }, 2000);
+        }
+
+        function startScan() {
+            alert('Scanning started... Please wait.');
+            setTimeout(() => {
+                alert('Scan completed! Document captured successfully.');
+                navigateToScreen('preview');
+            }, 3000);
+        }
+
+        function sendReceipt() {
+            const email = prompt('Enter your email address for receipt:');
+            if (email) {
+                alert(`Receipt sent to ${email}`);
+            }
+        }
+
+        // Drag and Drop
+        const uploadZone = document.querySelector('.file-upload-zone');
+        
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.classList.add('dragover');
+        });
+        
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.classList.remove('dragover');
+        });
+        
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            
+            const files = Array.from(e.dataTransfer.files);
+            uploadedFiles = files;
+            displayUploadedFiles();
+        });
+
+        // Initialize
+        updateCost();
+    </script>
+</body>
+</html>
